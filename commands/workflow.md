@@ -15,13 +15,13 @@ If `$ARGUMENTS` is empty, stop immediately: "Usage: `/workflow <LINEAR-ISSUE-ID>
 
 Verify you are at the bare repo root and the environment is ready.
 
-1. Run `gh auth status`. If auth is expired or missing, stop: "GitHub CLI auth expired. Run `gh auth login` before retrying."
-2. Proceed to Phase 2 to get issue context before creating the worktree.
-3. Use memories related to the project.
+1. Confirm `.bare/` directory exists in the current working directory. If not, stop: "Not at bare repo root. Run from ~/repos/project-name/."
+2. Run `gh auth status`. If auth is expired or missing, stop: "GitHub CLI auth expired. Run `gh auth login` before retrying."
+3. Proceed to Phase 2 to get issue context before creating the worktree.
 
 ---
 
-## Phase 2: Issue Context
+## Phase 2: Issue Context and Project Context
 
 Use `@pm` to fetch the Linear issue matching `$ARGUMENTS`:
 - Issue title, description, acceptance criteria
@@ -32,17 +32,20 @@ If the issue does not exist or `@pm` fails, stop with error.
 
 Derive a branch name: `philip/<issue-id-lowercase>-<slugified-title>` (e.g. `philip/sun-123-add-retry-logic`). Validate: only `[A-Za-z0-9._/-]`, no leading `-`.
 
+Also read project context from memory before proceeding to the next phase (Repo Setup).
+
 ---
 
 ## Phase 3: Repo Setup (continued)
 
-From the repo root (`~/repos/veo/sunstone/`):
+From the repo root (`~/repos/project-name/`):
 
 1. `git fetch origin`
 2. Compute worktree directory: replace all `/` with `-` in the branch name (e.g. `philip/sun-123-foo` becomes `philip-sun-123-foo`)
 3. Check if worktree directory already exists. If yes, enter it and verify `git status --porcelain` is empty. If dirty, stop: "Worktree exists but has uncommitted changes. Clean it up first."
 4. If worktree does not exist: `git worktree add <dir-name> -b <branch-name> master`
 5. Change working directory to the new worktree.
+6. If `codegraph` is installed and the worktree has no `.codegraph/`, run `codegraph init` there. Each worktree needs its own index; never reuse the index of another worktree or the repo root. On failure, continue without CodeGraph and use default tools instead.
 
 ---
 
@@ -101,7 +104,7 @@ Break the approved plan into discrete tasks for `@make`. Each task needs:
 | **Acceptance Criteria** | Specific, testable criteria (checkbox format) |
 | **Code Context** | Actual code snippets from the codebase, not just file paths |
 | **Files to Modify** | Explicit list, mark new files with "(create)" |
-| **Test File** | Path for test file (colocated pattern), e.g., "sunstone/config/tests/test_validate.py (create)" |
+| **Test File** | Path for test file per project test conventions and layout, e.g., colocated or mirrored test directory |
 
 Include **Integration Contracts** when a task adds/changes function signatures, APIs, config keys, or has dependencies on other tasks.
 

@@ -155,12 +155,13 @@ permission:
 
 ### `@pm` — Project Management ([pm.md](#file-pm-md))
 
-Fetches and updates Linear issues via the [Linear CLI](https://github.com/schpet/linear-cli). That's it.
+Fetches and updates Linear issues via the [official Linear MCP](https://linear.app/docs/mcp). That's it.
 
 **Key design choices:**
-- Uses the cheapest model (`claude-haiku-4.5`) — it's just fetching/posting structured data. The CLI has `--json` output so structured parsing is straightforward.
-- Has bash access, but sandboxed to `linear *` commands only. Everything else is denied. Issue deletion is also denied.
-- The `linear` CLI is globally denied in bash permissions so only `@pm` can use it (the agent overrides with `"linear *": allow`).
+- Uses the cheapest model (`claude-haiku-4.5`) — it's just fetching/posting structured data. MCP tools return structured data.
+- No bash access. Only `linear_*` MCP tools are enabled; `linear_delete_*` is denied.
+- `linear_*` is globally disabled in `tools` so only `@pm` can use it (the agent overrides with `"linear_*": true`).
+- Setup: add the `linear` MCP server (see `opencode-config.example.json`), then run `opencode mcp auth linear`.
 
 ## The Commands
 

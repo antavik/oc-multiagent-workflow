@@ -1,8 +1,19 @@
 {
   "$schema": "https://opencode.ai/config.json",
 
-  "_comment_tools": "Empty — no MCP tool gating needed when using CLI-based agents.",
-  "tools": {},
+  "_comment_mcp": "Official Linear MCP. Auth once with: opencode mcp auth linear",
+  "mcp": {
+    "linear": {
+      "type": "remote",
+      "url": "https://mcp.linear.app/mcp",
+      "enabled": true
+    }
+  },
+
+  "_comment_tools": "Linear MCP tools disabled globally; only @pm enables them in its frontmatter.",
+  "tools": {
+    "linear_*": false
+  },
 
   "_comment_permissions": "Global safety rails. Per-agent sandboxes are in agent frontmatter.",
   "permission": {
@@ -14,7 +25,6 @@
       "chmod 777 *": "deny",
       "git push --force *": "deny",
       "git push -f *": "deny",
-      "linear *": "deny",
       "git push *": "ask",
       "pip install *": "ask",
       "npm install*": "ask",

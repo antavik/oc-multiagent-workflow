@@ -64,7 +64,7 @@ Before starting work, establish context and workspace:
 
 2. **No issue exists?** — Ask user if they want to create one via `@pm`. If declined, ask for a branch name to use.
 
-3. **Set up worktree** — Run from the repo root (e.g., `~/repos/veo/sunstone`), **not** from inside an existing worktree:
+3. **Set up worktree** — Run from the repo root (e.g., `~/repos/project-name/`), **not** from inside an existing worktree:
    ```bash
    git fetch origin
    # Replace any "/" with "-" to avoid subdirectories
