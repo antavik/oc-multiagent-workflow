@@ -23,7 +23,7 @@ Verify you are at the bare repo root and the environment is ready.
 
 ## Phase 2: Issue Context and Project Context
 
-Use `@pm` to fetch the Linear issue matching `$ARGUMENTS`:
+Always use `@pm` to fetch the Linear issue matching `$ARGUMENTS`:
 - Issue title, description, acceptance criteria
 - Labels and priority
 - Any existing branch name
