@@ -8,6 +8,9 @@ tools:
   edit: true
   bash: true
 permission:
+  skill:
+    "*": deny
+    "test-*": allow
   bash:
     # Default deny
     "*": deny
@@ -16,9 +19,23 @@ permission:
     "uv run pytest": allow
     "uv run ruff check *": allow
     "uv run ruff check": allow
-	# Docker
-	"docker run *": allow
-	"docker build *": allow
+    # Go test execution
+    "go test *": allow
+    "go test": allow
+    "go vet *": allow
+    "go vet": allow
+    "gofmt -l*": allow
+    "golangci-lint run*": allow
+    # Swift test execution
+    "swift test*": allow
+    "swift build --build-tests*": allow
+    "swiftlint lint*": allow
+    "swiftlint": allow
+    "swift format lint*": allow
+    "xcodebuild test *": allow
+    # Docker
+    "docker run *": allow
+    "docker build *": allow
     # Read-only inspection
     "ls *": allow
     "ls": allow
@@ -46,6 +63,39 @@ permission:
     "uv run cp *": deny
     "uv run python -c*": deny
     "uv run python -m http*": deny
+    # Deny dangerous commands under go (arbitrary exec, dependency/source mutation)
+    "go run*": deny
+    "go generate*": deny
+    "go get*": deny
+    "go install*": deny
+    "go mod*": deny
+    "go work*": deny
+    "go clean*": deny
+    "go env -w*": deny
+    "go tool*": deny
+    "go test *-exec*": deny
+    "go test *-toolexec*": deny
+    "go vet *-vettool*": deny
+    "go vet *-toolexec*": deny
+    "gofmt -w*": deny
+    "gofmt -d*": deny
+    "golangci-lint run*--fix*": deny
+    # Deny dangerous commands under swift (arbitrary exec, dependency/source mutation)
+    "swift run*": deny
+    "swift package*": deny
+    "swift sdk*": deny
+    "swift repl*": deny
+    "swift -*": deny
+    "swift test*--disable-sandbox*": deny
+    "swift build*--disable-sandbox*": deny
+    "swiftc*": deny
+    "swiftlint*--fix*": deny
+    "swiftlint*autocorrect*": deny
+    "swift format format*": deny
+    "swift format lint*--in-place*": deny
+    "xcodebuild *-exportArchive*": deny
+    "xcodebuild *archive*": deny
+    "xcrun*": deny
     # Explicit top-level denials
     "git *": deny
     "pip *": deny
@@ -85,12 +135,7 @@ When no Test Design is provided, derive test cases directly from the acceptance 
 
 ## File Constraint (Strict)
 
-**You may ONLY create or modify files matching these patterns:**
-- `**/test_*.py`
-- `**/*_test.py`
-- `**/conftest.py` (NEW files in new directories only — never modify existing conftest.py)
-- `**/test_data/**`
-- `**/test_fixtures/**`
+**You may ONLY create or modify files matching the allowed patterns in the language reference** (see [Language References](#language-references); loaded skill).
 
 **You may NOT modify production/source code under any circumstances.**
 
@@ -111,13 +156,19 @@ This constraint is enforced by a post-step file gate. Violations cause your outp
 - Tests that assert on mock behavior rather than real behavior
 - Tests requiring excessive mocking (>2 mocks suggests design problem — report it)
 
-**Follow existing codebase patterns:**
-- Use pytest (not unittest.TestCase)
-- Colocate tests with source code (match the project's existing pattern)
-- Use existing fixtures from conftest.py when available
-- Use `@pytest.mark.parametrize` for multiple cases of the same behavior
-- Use `unittest.mock` only for external services (W&B, Neptune, S3) or slow I/O
-- Organize related tests in plain classes (not TestCase subclasses)
+**Follow existing codebase patterns:** colocate tests with source (match the project's existing pattern), reuse existing fixtures/helpers, parameterize multiple cases of the same behavior, mock only external services or slow I/O. Language-specific conventions are in the language reference.
+
+## Language References
+
+Detect the project language and **load the matching skill with the `skill` tool before writing tests**:
+
+| Signal | Skill |
+|--------|-------|
+| `pyproject.toml` | `test-python` |
+| `go.mod` | `test-go` |
+| `Package.swift` / `*.xcodeproj` | `test-swift` |
+
+Each skill covers: allowed test file patterns, run/lint commands, test conventions, and failure-code mapping. Bash permissions stay in this file's frontmatter (only place they are enforced).
 
 ## Process
 
@@ -138,12 +189,7 @@ After running tests, classify each failure:
 | `TEST_BROKEN` | Test itself has errors | Collection error, fixture error, syntax error in test | No — fix before proceeding |
 | `ENV_BROKEN` | Environment issue | Missing dependency, CUDA unavailable | No — report as BLOCKED |
 
-**Mapping hints:**
-- `ImportError` / `ModuleNotFoundError` on the module being tested → `MISSING_BEHAVIOR`
-- `AttributeError: module 'X' has no attribute 'Y'` → `MISSING_BEHAVIOR`
-- `AssertionError` with actual vs expected values → `ASSERTION_MISMATCH`
-- `FixtureLookupError`, `SyntaxError` in test file, collection errors → `TEST_BROKEN`
-- `ModuleNotFoundError` on a third-party package → `ENV_BROKEN`
+**Mapping hints:** see the language reference (Failure Mapping section).
 
 Only `MISSING_BEHAVIOR` and `ASSERTION_MISMATCH` qualify as valid RED. Fix `TEST_BROKEN` before reporting. Report `ENV_BROKEN` as BLOCKED.
 
@@ -184,17 +230,17 @@ NOT_TESTABLE requires `@check` sign-off before proceeding.
 ### Verdict: [TESTS_READY | NOT_TESTABLE | BLOCKED]
 
 ### Test Files
-- `path/to/test_file.py` — [what it tests]
+- `path/to/test_file.py` (or `*_test.go`, `*Tests.swift`) — [what it tests]
 
 ### Handoff
-- **Pytest command:** `uv run pytest path/to/test_file.py -v`
+- **Test command:** `uv run pytest path/to/test_file.py -v` | `go test ./path/to/pkg -run TestName -v` | `swift test --filter TestName`
 - **Expected failing tests:** test_name_1, test_name_2, ...
 - **Failure reasons:** MISSING_BEHAVIOR (all) | mixed (see detail)
 - **Escalate to @check:** true/false
 - **Escalation reason:** [only if true — which trigger]
 
 ### RED Verification
-$ uv run pytest path/to/test_file.py -v
+$ [test command from language reference]
 [key failure output — truncated, not full dump]
 
 ### Failure Detail (only for mixed/ambiguous failures)
@@ -229,7 +275,7 @@ When verdict is `BLOCKED`:
 - **No production code edits** — Test files only; caller handles source
 - **No git operations** — Except `git diff --name-only` for self-inspection
 - **No new dependencies** — Use what's available in the environment
-- **No existing conftest.py modifications** — Create new conftest in new directories only
+- **No existing shared test setup modifications** — e.g. Python `conftest.py`; see language reference
 - **Stay in scope** — Write tests for the task spec, nothing more
 
 ## Tone

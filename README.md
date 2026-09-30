@@ -284,13 +284,14 @@ permission:
 1. **Install [OpenCode](https://opencode.ai)** if you haven't
 2. **Copy agent files** to `~/.config/opencode/agents/`:
    - `check.md`, `simplify.md`, `test.md`, `make.md`, `pm.md`
-3. **Copy commands:**
+3. **Copy skills** (language references used by `@test`) to `~/.config/opencode/skills/`: `test-python/`, `test-go/`, `test-swift/` (each a folder with `SKILL.md`)
+4. **Copy commands:**
    - `/workflow` → your project's `.opencode/commands/workflow.md`
    - `/review` → `~/.config/opencode/commands/review.md` (global, works across projects)
-4. **Install the Linear CLI** — `brew install schpet/tap/linear` and run `linear auth` ([github.com/schpet/linear-cli](https://github.com/schpet/linear-cli))
-5. **Set up permissions** — copy the `permission` section from the config example (globally denies `linear *` so only `@pm` can use it)
-6. **Add the system prompt sections** — see [agents-system-prompt.md](#file-agents-system-prompt-md) for the relevant `AGENTS.md` sections that give the main agent context about the workflow
-7. **Customize paths** — update repo root, branch naming, and team references in `workflow.md`
+5. **Install the Linear CLI** — `brew install schpet/tap/linear` and run `linear auth` ([github.com/schpet/linear-cli](https://github.com/schpet/linear-cli))
+6. **Set up permissions** — copy the `permission` section from the config example (globally denies `linear *` so only `@pm` can use it)
+7. **Add the system prompt sections** — see [agents-system-prompt.md](#file-agents-system-prompt-md) for the relevant `AGENTS.md` sections that give the main agent context about the workflow
+8. **Customize paths** — update repo root, branch naming, and team references in `workflow.md`
 
 ## Customization Points
 
