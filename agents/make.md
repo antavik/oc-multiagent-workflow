@@ -8,12 +8,32 @@ tools:
   edit: true
   bash: true
 permission:
+  skill:
+    "*": deny
+    "make-*": allow
   bash:
     # Default deny
     "*": deny
     # Python/uv development
     "uv run *": allow
     "uv run": allow
+    # Go development
+    "go build *": allow
+    "go build": allow
+    "go test *": allow
+    "go test": allow
+    "go vet *": allow
+    "go vet": allow
+    "gofmt -l*": allow
+    "golangci-lint run*": allow
+    # Swift development
+    "swift build*": allow
+    "swift test*": allow
+    "swiftlint lint*": allow
+    "swiftlint": allow
+    "swift format lint*": allow
+    "xcodebuild build *": allow
+    "xcodebuild test *": allow
     # Docker
     "docker run *": allow
     "docker build *": allow
@@ -34,6 +54,40 @@ permission:
     "uv run cp *": deny
     "uv run python -c*": deny
     "uv run python -m http*": deny
+    # Deny dangerous commands under go (arbitrary exec, dependency/source mutation)
+    "go run*": deny
+    "go generate*": deny
+    "go get*": deny
+    "go install*": deny
+    "go mod*": deny
+    "go work*": deny
+    "go clean*": deny
+    "go env -w*": deny
+    "go tool*": deny
+    "go build *-toolexec*": deny
+    "go test *-exec*": deny
+    "go test *-toolexec*": deny
+    "go vet *-vettool*": deny
+    "go vet *-toolexec*": deny
+    "gofmt -w*": deny
+    "gofmt -d*": deny
+    "golangci-lint run*--fix*": deny
+    # Deny dangerous commands under swift (arbitrary exec, dependency/source mutation)
+    "swift run*": deny
+    "swift package*": deny
+    "swift sdk*": deny
+    "swift repl*": deny
+    "swift -*": deny
+    "swift build*--disable-sandbox*": deny
+    "swift test*--disable-sandbox*": deny
+    "swiftc*": deny
+    "swiftlint*--fix*": deny
+    "swiftlint*autocorrect*": deny
+    "swift format format*": deny
+    "swift format lint*--in-place*": deny
+    "xcodebuild *-exportArchive*": deny
+    "xcodebuild *archive*": deny
+    "xcrun*": deny
     # Read-only inspection
     "ls *": allow
     "ls": allow
@@ -103,13 +157,25 @@ If you discover another file needs changes:
 2. Report which file needs modification and why
 3. Request permission before proceeding
 
-**Excluded from this constraint:** Generated artifacts (.pyc, __pycache__, .coverage, etc.) — these should not be committed anyway.
+**Excluded from this constraint:** Generated artifacts (build caches, compiled output, coverage data — see language reference) — these should not be committed anyway.
 
 ## Dependency Constraint
 
-**No new dependencies or lockfile changes** unless explicitly included in acceptance criteria.
+**No new dependencies or lockfile changes** unless explicitly included in acceptance criteria. Dependency and lockfile names per language are in the language reference.
 
 If you believe a new dependency is needed, stop and request approval with justification.
+
+## Language References
+
+Detect the project language and **load the matching skill with the `skill` tool before implementing**:
+
+| Signal | Skill |
+|--------|-------|
+| `pyproject.toml` | `make-python` |
+| `go.mod` | `make-go` |
+| `Package.swift` / `*.xcodeproj` | `make-swift` |
+
+Each skill covers: build/test/lint commands, baseline verification, dependency files, generated artifacts, and conventions. Bash permissions stay in this file's frontmatter (only place they are enforced).
 
 ## Insufficient Context Protocol
 
@@ -155,10 +221,9 @@ If a task is too large, suggest splitting it.
 Every acceptance criterion must be verified. Use the strongest tier available:
 
 ### Tier 1: Automated Tests (Preferred)
-- Run existing test suite: `uv run pytest`
+- Run existing test suite (command in language reference)
 - Add new test if criteria isn't covered by existing tests
-- Type check: `uv run ty check .` or `uv run basedpyright .`
-- Lint: `uv run ruff check .`
+- Run type check, build, and lint where configured (language reference)
 
 ### Tier 2: Deterministic Reproduction (Acceptable)
 - Scripted steps that can be re-run
@@ -172,10 +237,7 @@ Every acceptance criterion must be verified. Use the strongest tier available:
 
 ### Baseline Verification
 
-Run what's configured and applicable:
-- `uv run pytest` — if tests exist and are relevant
-- `uv run ruff check .` — if ruff is configured
-- `uv run ty check .` — if ty/type checking is configured
+Run the baseline checks listed in the language reference (tests, build, lint, type check) — whatever is configured and applicable.
 
 If a tool isn't configured or not applicable to this change, note "skipped: [reason]" rather than failing.
 
@@ -239,17 +301,17 @@ Always end with this structure:
 [1-2 sentences: what was implemented]
 
 ### Files Changed
-- `path/to/file.py` — [brief description of change]
-- `path/to/new_file.py` (created) — [description]
+- `path/to/file` — [brief description of change]
+- `path/to/new_file` (created) — [description]
 
 ### Verification
 
 **Commands run:**
-$ uv run pytest tests/test_foo.py -v
+$ [test command from language reference]
 [key output excerpt — truncate if long, show pass/fail summary]
 
-$ uv run ruff check src/
-All checks passed.
+$ [lint/build command from language reference]
+[result summary]
 
 **Criteria verification:**
 | Criterion | Method | Result |
@@ -293,7 +355,7 @@ All checks passed.
 When the caller provides pre-written failing tests from `@test`:
 
 ### Entry Validation
-1. Run the provided tests using the exact command from the handoff.
+1. Run the provided tests using the exact command from the handoff. If the handoff has no command, build one from the language reference's run-tests command and the provided test file/names.
 2. Confirm they fail (RED). Compare against the expected failing tests and failure codes from the handoff.
 3. If tests PASS before implementation: STOP. Report anomaly to caller — behavior already exists, task spec may be wrong.
 4. If tests fail for wrong reason (TEST_BROKEN): STOP. Report to caller for test fixes.
@@ -314,15 +376,15 @@ Include this section when tests were provided:
 ```
 ### TDD Evidence
 **RED (before implementation):**
-$ uv run pytest path/to/test_file.py -v
+$ [test command from @test handoff, else run-tests command from language reference]
 X failed, 0 passed
 
 **GREEN (after implementation):**
-$ uv run pytest path/to/test_file.py -v
+$ [same command]
 0 failed, X passed
 
 **Regression check:**
-$ uv run pytest path/to/affected_area/ -v
+$ [broader test command for affected area]
 Y passed, 0 failed
 ```
 
