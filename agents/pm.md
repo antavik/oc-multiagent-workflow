@@ -1,7 +1,7 @@
 ---
 description: Project management agent with Linear MCP for managing issues, projects, cycles, and team workflows
 mode: subagent
-model: openrouter/anthropic/claude-haiku-latest
+model: openrouter/anthropic/claude-haiku-4.5
 tools:
   read: true
   glob: true
