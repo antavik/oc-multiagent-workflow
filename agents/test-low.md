@@ -13,6 +13,7 @@ permission:
   skill:
     "*": deny
     "test-*": allow
+    "swift-testing-pro": allow
   bash:
     # Default deny
     "*": deny

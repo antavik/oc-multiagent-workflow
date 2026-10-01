@@ -10,7 +10,13 @@ tools:
 permission:
   skill:
     "*": deny
+    "swift-testing-pro": deny
     "make-*": allow
+    "swift-architecture-skill": allow
+    "swift-api-design-guidelines-skill": allow
+    "swift-concurrency-pro": allow
+    "swiftui-pro": allow
+    "swiftdata-pro": allow
   bash:
     # Default deny
     "*": deny
