@@ -30,8 +30,8 @@ You review:
 
 **Light review only** (obvious issues, skip deep analysis):
 - Test-only changes (focus: does it test what it claims?)
-- Test code from `@test` agent (focus: does it test what it claims? real behavior, not mocks?)
-- NOT_TESTABLE verdicts from `@test` (focus: allowed reason? evidence of attempt?)
+- Test code from a test agent — `@test` or `@test-low` (focus: does it test what it claims? real behavior, not mocks?)
+- NOT_TESTABLE verdicts from a test agent (focus: allowed reason? evidence of attempt?)
 - Documentation updates (focus: is it accurate?)
 - Dependency version bumps (focus: breaking changes, CVEs)
 - Pure refactors (focus: is behavior actually unchanged?)
@@ -139,13 +139,15 @@ High-level:
 - Does the design separate pure logic from side effects (I/O, network, GPU)?
 - Are hard-to-test components acknowledged?
 - If Test Design section is present, does it cover key behaviors?
+- **Complexity labels:** each plan item/task carries `Complexity: low | high`. The label routes test writing: `low` → `@test-low` (smaller model), `high` → `@test` (larger model). Check every `low` label against the rubric supplied by the caller. Raise one MEDIUM issue titled "Complexity under-rated" listing every item that should be `high`, with the rubric condition it breaks. Do not propose `high` → `low` changes; over-rating is a cost choice, not a risk. Missing labels count as `high` — do not flag them.
 
-**When reviewing tests (escalated by `@test` or `@make`):**
+**When reviewing tests (escalated by `@test`, `@test-low`, or `@make`):**
+- Check the handoff's `Authored by` line. For `@test-low` tests, also verify no acceptance criterion was dropped and no assertion was weakened to make the task fit.
 - Does each test assert on real behavior (not mock existence)?
 - Are assertions meaningful (not trivially true)?
 - Does the test match the acceptance criteria from the task spec?
 - No excessive mocking (>2 mocks is a yellow flag)?
-- Diagnose issues and report findings. Do NOT edit test files — the caller routes fixes back to `@test`.
+- Diagnose issues and report findings. Do NOT edit test files — the caller routes fixes to `@test` (always the high tier, even when `@test-low` wrote the tests).
 
 **When reviewing NOT_TESTABLE verdicts:**
 - Does the reason match an allowed category (config-only, external-system, non-deterministic, pure-wiring)?

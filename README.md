@@ -27,7 +27,7 @@ sequenceDiagram
     participant PM as @pm (Linear)
     participant Check as @check (Reviewer)
     participant Simplify as @simplify (Reviewer)
-    participant Test as @test (TDD)
+    participant Test as @test / @test-low (TDD)
     participant Make as @make (Implementor)
 
     User->>Main: /workflow SUN-123
@@ -38,7 +38,7 @@ sequenceDiagram
     PM-->>Main: Title, description, acceptance criteria
     Main->>Main: 3. Create git worktree from master
 
-    Main->>Main: 4. Create implementation plan (with Test Design)
+    Main->>Main: 4. Create implementation plan (Test Design + Complexity low/high per item)
     par 5. Review plan
         Main->>Check: Review for risks/gaps + testability
         Main->>Simplify: Review for overengineering
@@ -47,8 +47,8 @@ sequenceDiagram
 
     Main->>Main: 6. Split plan into discrete tasks
     loop 7. For each task
-        Main->>Test: Write failing tests (RED)
-        Test-->>Main: Test files + failure classification
+        Main->>Test: Write failing tests (RED) — low → @test-low, high → @test
+        Test-->>Main: Test files + failure classification (or NEEDS_UPGRADE → re-dispatch @test)
     end
     loop 8. For each task
         Main->>Make: TDD mode: verify RED → implement GREEN
@@ -65,7 +65,7 @@ sequenceDiagram
     Note over User: Notification: workflow complete
 ```
 
-**Ten phases, five agents, zero interaction required.**
+**Ten phases, six agents, zero interaction required.**
 
 ## The Agents
 
@@ -80,7 +80,7 @@ Reviews plans and code for risks, gaps, and flaws using an 8-point framework (As
 - Uses a different model (`gpt-5.3-codex`) than the main agent to get a genuinely different perspective.
 - Severity is evidence-calibrated: BLOCK requires a concrete failure path, not speculation.
 - Defers pure complexity concerns to `@simplify` — no overlap.
-- Reviews test code from `@test` when escalated (real behavior assertions, not mock existence).
+- Reviews test code from `@test` / `@test-low` when escalated (real behavior assertions, not mock existence).
 - Signs off on NOT_TESTABLE verdicts (allowed reason? evidence of attempt?).
 
 **Annotated highlight — the severity calibration:**
@@ -124,6 +124,17 @@ Writes meaningful failing tests from task specs, verifies they fail for the righ
 | ENV_BROKEN          | Environment issue                 | Missing dependency          | BLOCKED   |
 ```
 This classification prevents false RED — a test that fails because of a typo in the test file is not the same as a test that fails because the behavior doesn't exist yet.
+
+### `@test-low` — Low-Tier TDD Test Author ([test-low.md](#file-test-low-md))
+
+Same contract, skills, and sandbox as `@test`, on a smaller model (`qwen3.8-27b`). Gets only tasks the planner labeled `Complexity: low`.
+
+**Key design choices:**
+- The main agent labels every plan item and task `low` or `high` using a fixed rubric (one file, one module, ≤ 4 exact ACs, deterministic, ≤ 1 mock, existing pattern → `low`; anything else → `high`). Unsure → `high`. `@check` verifies labels and can only upgrade them.
+- Explicit **Upgrade Triggers** (new fixtures, > 1 mock, nondeterminism, ambiguous ACs, repeated `TEST_BROKEN`, self-doubt, …) checked before writing and after running. Any hit → `NEEDS_UPGRADE` with evidence and useful findings.
+- Upgrades are one-way and max once per task. `@test` receives a **Prior Attempt** section and reuses or overwrites the draft. All test fixes go to `@test`.
+- Never returns `escalate_to_check: true` — escalation-worthy situations become upgrades instead. `NOT_TESTABLE` only for config-only or pure wiring.
+- Handoff carries `Authored by: @test-low` so `@make` and `@check` know which tier wrote the tests.
 
 ### `@make` — Task Implementor ([make.md](#file-make-md))
 
@@ -203,6 +214,7 @@ The workflow enforces separation of concerns through tool access:
 | `@check` | Yes | No | No | No |
 | `@simplify` | Yes | No | No | No |
 | `@test` | Yes | Test files only | Sandboxed | No |
+| `@test-low` | Yes | Test files only | Sandboxed | No |
 | `@make` | Yes | Yes | Sandboxed | No |
 | `@pm` | Yes | No | No | Linear only |
 
@@ -211,14 +223,14 @@ The workflow enforces separation of concerns through tool access:
 - The test author can't modify production code — enforced by file pattern matching and a post-step gate
 - The implementor can't do git operations or install packages — the orchestrator handles that
 - The PM agent can't touch code — it only manages issues
-- `@test` and `@make` share the same bash sandbox: test runners and read-only inspection only
+- `@test`, `@test-low`, and `@make` share the same bash sandbox: test runners and read-only inspection only
 
 ## The TDD Loop
 
 The workflow uses test-driven development by default. Here's the flow:
 
 ```
-Plan → @test writes failing tests → @make implements to green
+Plan → @test-low | @test writes failing tests → @make implements to green
          ↓                              ↓
     Failure classified:            Entry validation:
     MISSING_BEHAVIOR ✓             Verify RED matches handoff
@@ -237,6 +249,8 @@ Plan → @test writes failing tests → @make implements to green
 | `@test` returns TESTS_READY + escalation flag | Route tests to `@check` for light review first. |
 | `@test` returns NOT_TESTABLE | Route to `@check` for sign-off, then `@make` standard mode. |
 | `@test` returns BLOCKED | Investigate. Revise task spec or fix environment. |
+| Task labeled `Complexity: low` | `@test-low` writes the tests instead of `@test`. Same table applies to its results. |
+| `@test-low` returns NEEDS_UPGRADE (or its tests fail review/gate) | Re-dispatch `@test` with a Prior Attempt section. One-way, once per task. |
 | `@make` flags test quality concern | Caller → `@check` (diagnose) → `@test` (fix) → back to `@make`. |
 
 ### Escalation Chain
@@ -253,7 +267,7 @@ This keeps each agent in its lane: `@make` never edits test files, `@test` never
 
 ### File Gate Enforcement
 
-The orchestrator enforces a post-step file gate after `@test` runs. It snapshots changed files before and after, and validates that `@test` only created files matching test patterns (`**/test_*.py`, `**/*_test.py`, `**/conftest.py`). Any violation causes `@test`'s output to be discarded. This is defense-in-depth on top of the agent's own file constraint.
+The orchestrator enforces a post-step file gate after every test-agent run (`@test` or `@test-low`). It snapshots changed and untracked files before and after, and validates that the agent only created files matching the loaded `test-*` skill's allowed patterns (e.g. `**/test_*.py`, `**/*_test.py`, `**/conftest.py`). Any violation causes that run's output to be discarded (and upgrades a `@test-low` task to `@test`). This is defense-in-depth on top of the agent's own file constraint.
 
 ## Configuration
 
@@ -283,8 +297,8 @@ permission:
 
 1. **Install [OpenCode](https://opencode.ai)** if you haven't
 2. **Copy agent files** to `~/.config/opencode/agents/`:
-   - `check.md`, `simplify.md`, `test.md`, `make.md`, `pm.md`
-3. **Copy skills** (language references used by `@test`) to `~/.config/opencode/skills/`: `test-python/`, `test-go/`, `test-swift/` (each a folder with `SKILL.md`)
+   - `check.md`, `simplify.md`, `test.md`, `test-low.md`, `make.md`, `pm.md`
+3. **Copy skills** (language references used by `@test` / `@test-low`) to `~/.config/opencode/skills/`: `test-python/`, `test-go/`, `test-swift/` (each a folder with `SKILL.md`)
 4. **Copy commands:**
    - `/workflow` → your project's `.opencode/commands/workflow.md`
    - `/review` → `~/.config/opencode/commands/review.md` (global, works across projects)
@@ -299,6 +313,7 @@ permission:
 |------|-------|-------|
 | PM tool | `pm.md` + bash permissions | Swap Linear CLI for another CLI (e.g., `gh` for GitHub Issues, `jira-cli`) |
 | Models | Agent frontmatter (`model:`) | Change per-agent models to what you have access to |
+| Test-agent routing | `workflow.md` Complexity Rubric + Phase 7 | Tune the `low` conditions using the routing stats in each PR body |
 | Review cycles | `workflow.md` phases 5 & 9 | Default is max 3; reduce for speed, increase for rigor |
 | Branch naming | `workflow.md` phase 2 | Currently `<user>/<issue-id>-<slug>` |
 | Git strategy | `workflow.md` phase 3 | Uses bare clone + worktrees; adapt to your git workflow |
@@ -332,6 +347,7 @@ The agents and commands are independently useful outside the `/workflow` command
 - **`@check`** — Review any PR, architecture doc, or config change: `@check review this PR: <paste diff>`
 - **`@simplify`** — Gut-check complexity on any code you're writing or reviewing
 - **`@test`** — Write tests for a task spec before implementing it yourself: `@test <paste task with acceptance criteria>`
+- **`@test-low`** — Same, cheaper, for small deterministic tasks; returns `NEEDS_UPGRADE` if the task is harder than it looks
 - **`@make`** — Hand off a well-defined task when you want implementation without losing your current context
 - **`@pm`** — Query Linear without leaving your terminal: `@pm what are the open issues for the AI team?`
 
@@ -349,7 +365,8 @@ The workflow is just one way to compose them. The real value is having purpose-b
 | [review.md](#file-review-md) | `/review` slash command — standalone review orchestrator |
 | [check.md](#file-check-md) | `@check` agent — design reviewer |
 | [simplify.md](#file-simplify-md) | `@simplify` agent — complexity reviewer |
-| [test.md](#file-test-md) | `@test` agent — TDD test author |
+| [test.md](#file-test-md) | `@test` agent — TDD test author (high tier) |
+| [test-low.md](#file-test-low-md) | `@test-low` agent — TDD test author (low tier, smaller model) |
 | [make.md](#file-make-md) | `@make` agent — task implementor |
 | [pm.md](#file-pm-md) | `@pm` agent — Linear integration |
 | [multi-agent-workflow.md](#file-multi-agent-workflow-md) | Task splitting spec, decision table, and integration contracts |

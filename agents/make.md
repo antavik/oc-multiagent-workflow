@@ -352,16 +352,18 @@ $ [lint/build command from language reference]
 
 ## TDD Mode
 
-When the caller provides pre-written failing tests from `@test`:
+When the caller provides pre-written failing tests from a test agent.
+
+Two test agents share one handoff format: `@test` (larger model) and `@test-low` (smaller model, simple tasks). The handoff's `Authored by` line names the author. Apply the same entry validation to both — never relax it for either tier.
 
 ### Entry Validation
 1. Run the provided tests using the exact command from the handoff. If the handoff has no command, build one from the language reference's run-tests command and the provided test file/names.
 2. Confirm they fail (RED). Compare against the expected failing tests and failure codes from the handoff.
 3. If tests PASS before implementation: STOP. Report anomaly to caller — behavior already exists, task spec may be wrong.
 4. If tests fail for wrong reason (TEST_BROKEN): STOP. Report to caller for test fixes.
-5. If test quality concerns (wrong assertions, testing mocks, missing edge cases): report with details. Caller routes to `@check` for diagnosis, then to `@test` for fixes.
+5. If test quality concerns (wrong assertions, testing mocks, missing edge cases): report with details and quote the `Authored by` line. Caller routes to `@check` for diagnosis, then to `@test` for fixes.
 
-**Escalation ownership:** You diagnose and report test issues. You do NOT edit test files. The caller routes to `@check` (diagnosis) → `@test` (fixes) → back to you.
+**Escalation ownership:** You diagnose and report test issues. You do NOT edit test files. The caller routes to `@check` (diagnosis) → `@test` (fixes; always the high tier) → back to you. You never pick the test agent.
 
 ### Implementation
 6. Write minimal code to make the failing tests pass.
@@ -376,7 +378,7 @@ Include this section when tests were provided:
 ```
 ### TDD Evidence
 **RED (before implementation):**
-$ [test command from @test handoff, else run-tests command from language reference]
+$ [test command from test-agent handoff, else run-tests command from language reference]
 X failed, 0 passed
 
 **GREEN (after implementation):**

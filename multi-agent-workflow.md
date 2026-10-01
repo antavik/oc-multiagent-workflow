@@ -14,13 +14,13 @@ For smaller changes, work directly — no need for the full workflow.
 
 ## Skills That Complement Agents
 
-Agents (@check, @simplify, @make, @test, @debug) absorb relevant skill techniques directly. These skills add value in situations agents don't cover:
+Agents (@check, @simplify, @make, @test, @test-low, @debug) absorb relevant skill techniques directly. These skills add value in situations agents don't cover:
 
 - `brainstorming` — early exploration before planning. Label output "proposal" before @check review
 - `receiving-code-review` — handling feedback from humans or external reviewers (pushback framework, YAGNI checks)
 - `executing-plans` / `subagent-driven-development` — alternative orchestration when you want batch checkpoints or spec compliance review (instead of @make's task-at-a-time approach)
 - `dispatching-parallel-agents` — parallel investigation/research (not task execution)
-- `test-driven-development` — core TDD process absorbed into `@test` + `@make` TDD mode. Use skill directly only when working outside the multi-agent workflow.
+- `test-driven-development` — core TDD process absorbed into `@test` / `@test-low` + `@make` TDD mode. Use skill directly only when working outside the multi-agent workflow.
 
 Skills with no agent overlap (always use directly):
 - `pdf`, `data-scientist`, `scientific-slides`, `code-documentation-code-explain`
@@ -28,24 +28,45 @@ Skills with no agent overlap (always use directly):
 ## Workflow Steps
 
 0. **Setup** — Get task context from Linear via `@pm`, set up worktree
-1. **Plan** — Main agent creates plan with conditional Test Design section
-2. **Review** — `@check` (incl. testability) + `@simplify` review plan (parallel)
-3. **Split** — Main agent breaks plan into discrete tasks for `@make`
-4. **Review** — `@check` reviews task split for completeness and coverage
-5. **Write Tests** — `@test` writes failing tests per task, verifies RED with structured failure codes
+1. **Plan** — Main agent creates plan with conditional Test Design section and a `Complexity: low | high` label per item
+2. **Review** — `@check` (incl. testability + complexity labels) + `@simplify` review plan (parallel)
+3. **Split** — Main agent breaks plan into discrete tasks for `@make`, re-labeling complexity per task
+4. **Review** — `@check` reviews task split for completeness, coverage, and complexity labels
+5. **Write Tests** — test agent picked by label (`low` → `@test-low`, `high` → `@test`) writes failing tests per task, verifies RED with structured failure codes
 6. **Implement** — `@make` in TDD mode (validates RED → implements GREEN), escalates test issues via caller → `@check` → `@test`
 7. **Review** — `@check` + `@simplify` review implementation (parallel)
 
+## Test Agent Tiers
+
+Two test agents share one contract: same input, output format, `test-*` skills, and bash sandbox. Only the model and the task mix differ.
+
+| Agent | Model | Gets |
+|-------|-------|------|
+| `@test-low` | Smaller (`qwen3.8-27b`) | Tasks labeled `Complexity: low` |
+| `@test` | Larger (`claude-sonnet-5.5`) | `high`, unlabeled, and every upgraded task |
+
+**Complexity rubric** (applied by the main agent in Plan and Split, verified by `@check`):
+- `low` only when ALL hold: one test file and one module; ≤ 4 ACs with exact expected values/errors; deterministic; existing fixtures suffice, ≤ 1 mock; interface shown in Code Context; an existing test can serve as a pattern.
+- `high` when ANY holds: Integration Contract or cross-task dependency; non-trivial bug repro; auth/security/persistence/migrations/public API; new fixtures or > 1 mock; ACs need judgment to become assertions.
+- Unsure → `high`.
+
+**Upgrade rule:** one-way (`@test-low` → `@test`), max once per task. Triggered by `NEEDS_UPGRADE`, a file-gate violation, `@check` finding quality issues, or `@make` flagging tests whose handoff says `Authored by: @test-low`. `@test` receives the original task plus a **Prior Attempt** section. All test fixes go to `@test`. `BLOCKED` (environment) never triggers an upgrade.
+
 ## Decision Table
+
+"Test agent" = whichever tier the routing picked.
 
 | Condition | Action |
 |-----------|--------|
-| Task changes public API, fixes bug, adds business logic | Include Test Design in plan. `@test` writes tests. |
-| Task is config-only, decorator swap, import reorg, or docs | Skip Test Design in plan. `@test` may return NOT_TESTABLE. |
-| `@test` returns TESTS_READY + `escalate_to_check: false` | Proceed directly to `@make`. |
-| `@test` returns TESTS_READY + `escalate_to_check: true` | Route tests to `@check` for light review before `@make`. |
-| `@test` returns NOT_TESTABLE | Route to `@check` for sign-off, then `@make` in standard mode. |
-| `@test` returns BLOCKED | Investigate. Revise task spec or fix environment. |
+| Task changes public API, fixes bug, adds business logic | Include Test Design in plan. Test agent writes tests. |
+| Task is config-only, decorator swap, import reorg, or docs | Skip Test Design in plan. Test agent may return NOT_TESTABLE. |
+| Task labeled `Complexity: low` | Dispatch `@test-low`. |
+| Task labeled `Complexity: high`, or label missing | Dispatch `@test`. |
+| Test agent returns TESTS_READY + `escalate_to_check: false` | Proceed directly to `@make`. |
+| Test agent returns TESTS_READY + `escalate_to_check: true` | Route tests to `@check` for light review before `@make`. |
+| `@test-low` returns NEEDS_UPGRADE | Re-dispatch `@test` with Prior Attempt. |
+| Test agent returns NOT_TESTABLE | Route to `@check` for sign-off, then `@make` in standard mode. |
+| Test agent returns BLOCKED | Investigate. Revise task spec or fix environment. |
 | `@make` flags test quality concern | Caller → `@check` (diagnose) → `@test` (fix) → `@make`. |
 
 ### Merging check + simplify
@@ -86,6 +107,7 @@ When splitting a plan into tasks for `@make`, each task must include:
 | **Code Context** | Actual code snippets, not just file paths |
 | **Files to Modify** | Explicit list including new files with "(create)" |
 | **Test File** | Path for test file per project test conventions and layout, e.g., colocated or mirrored test directory |
+| **Complexity** | `low` or `high` + one-line rationale per the rubric (routes to `@test-low` / `@test`) |
 
 | Optional | Description |
 |----------|-------------|
@@ -131,6 +153,9 @@ Good tasks are:
 ```
 ## Task
 Add a `validate_config()` function that checks required fields exist.
+
+## Complexity
+low — pure function, one module, 3 exact-outcome ACs, no mocks, `Config` shown below
 
 ## Acceptance Criteria
 - [ ] Function raises `ConfigError` if `api_key` missing

@@ -1,6 +1,6 @@
 ---
 name: test-go
-description: "Go test conventions for the @test agent: go test/vet/golangci-lint commands, allowed test file patterns, table-driven style, and failure-code mapping. Load when the project has go.mod."
+description: "Go test conventions for the @test and @test-low agents: go test/vet/golangci-lint commands, allowed test file patterns, table-driven style, and failure-code mapping. Load when the project has go.mod."
 ---
 
 # Go — Test Agent Reference
@@ -14,7 +14,7 @@ description: "Go test conventions for the @test agent: go test/vet/golangci-lint
 | Format check (list only) | `gofmt -l .` |
 | Lint | `golangci-lint run` |
 
-Denied: `go run`, `generate`, `get`, `install`, `mod`, `work`, `clean`, `tool`, `env -w`; `-exec` / `-toolexec` / `-vettool` flags; `gofmt -w` / `-d`; `golangci-lint --fix`. Enforced in `test.md` frontmatter.
+Denied: `go run`, `generate`, `get`, `install`, `mod`, `work`, `clean`, `tool`, `env -w`; `-exec` / `-toolexec` / `-vettool` flags; `gofmt -w` / `-d`; `golangci-lint --fix`. Enforced in `test.md` and `test-low.md` frontmatter (keep both in sync).
 
 ## Allowed Files
 
