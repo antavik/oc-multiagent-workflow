@@ -1,7 +1,7 @@
 ---
 description: Implements discrete coding tasks from specs with acceptance criteria, verifying each implementation before completion
 mode: subagent
-model: openrouter/anthropic/claude-sonnet-5.5
+model: openrouter/qwen/qwen3.8-27b
 temperature: 0.2
 tools:
   write: true
