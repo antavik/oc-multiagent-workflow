@@ -253,7 +253,7 @@ This keeps each agent in its lane: `@make` never edits test files, `@test` never
 
 ### File Gate Enforcement
 
-The orchestrator enforces a post-step file gate after `@test` runs. It snapshots changed files before and after, and validates that `@test` only created files matching test patterns (`**/test_*.py`, `**/*_test.py`, `**/conftest.py`). Any violation causes `@test`'s output to be discarded. This is defense-in-depth on top of the agent's own file constraint.
+The orchestrator enforces a post-step file gate after `@test` runs. It snapshots changed and untracked files before and after, and validates that `@test` only created files matching the loaded `test-*` skill's allowed patterns (e.g. `**/test_*.py`, `**/*_test.py`, `**/conftest.py`). Any violation causes `@test`'s output to be discarded. This is defense-in-depth on top of the agent's own file constraint.
 
 ## Configuration
 

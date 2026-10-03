@@ -106,7 +106,7 @@ Break the approved plan into discrete tasks for `@make`. Each task needs:
 | **Acceptance Criteria** | Specific, testable criteria (checkbox format) |
 | **Code Context** | Actual code snippets from the codebase, not just file paths |
 | **Files to Modify** | Explicit list, mark new files with "(create)" |
-| **Test File** | Path for test file (colocated pattern), e.g., "sunstone/config/tests/test_validate.py (create)" |
+| **Test File** | Path for test file per project test conventions and layout, e.g., colocated or mirrored test directory |
 
 Include **Integration Contracts** when a task adds/changes function signatures, APIs, config keys, or has dependencies on other tasks.
 
@@ -121,21 +121,21 @@ Include **Test Design** from Phase 4 when available, attached to the relevant ta
 For each task from Phase 6, dispatch `@test` with:
 - The task spec (acceptance criteria, code context, files to modify)
 - The Test Design section from the plan (if provided)
-- The test file path to create (following colocated pattern)
+- The test file path to create (following project test conventions)
 
 `@test` writes failing tests and verifies RED with structured failure codes.
 
 **Post-step file gate (MANDATORY):**
-Before dispatching `@test`, snapshot the current changed files:
+Before dispatching `@test` for a task, snapshot changed and untracked files:
 ```bash
-git diff --name-only > /tmp/pre_test_baseline.txt
+{ git diff --name-only; git ls-files --others --exclude-standard; } | sort -u > /tmp/pre_test_baseline_<task-n>.txt
 ```
-After `@test` completes, validate only NEW changes:
+After `@test` completes, list only NEW changes:
 ```bash
-git diff --name-only | comm -23 - /tmp/pre_test_baseline.txt > /tmp/test_new_files.txt
+{ git diff --name-only; git ls-files --others --exclude-standard; } | sort -u | comm -23 - /tmp/pre_test_baseline_<task-n>.txt > /tmp/test_new_files_<task-n>.txt
 ```
-All new files must match: `**/test_*.py`, `**/*_test.py`, `**/conftest.py` (new only), `**/test_data/**`, `**/test_fixtures/**`.
-If any non-matching file appears: discard `@test` output, report violation.
+All new files must match the **Allowed Files** patterns of the loaded `test-*` skill (e.g. Python: `**/test_*.py`, `**/*_test.py`, `**/conftest.py` (new only), `**/test_data/**`, `**/test_fixtures/**`).
+If any non-matching file appears: discard `@test` output, report the violation, and treat the task as `BLOCKED`.
 
 **Decision table — handling `@test` results:**
 
@@ -143,8 +143,8 @@ If any non-matching file appears: discard `@test` output, report violation.
 |-----------|--------|
 | `TESTS_READY` + `escalate_to_check: false` | Proceed to Phase 8 |
 | `TESTS_READY` + `escalate_to_check: true` | Route tests to `@check` for light review. `@check` diagnoses, caller routes fixes to `@test`. Then proceed. |
-| `NOT_TESTABLE` | Route to `@check` for sign-off on justification. If approved, task goes to `@make` without tests. |
-| `BLOCKED` | Investigate. May need to revise task spec or plan. |
+| `NOT_TESTABLE` | Route to `@check` for sign-off on justification. If approved, task goes to `@make` without tests. If rejected, re-dispatch `@test` with `@check` findings. |
+| `BLOCKED` | Investigate. May need to revise task spec, plan, or environment. |
 | Test passes immediately | Investigate — behavior may already exist. Task spec may be wrong. |
 
 **Parallelism:** Independent tasks can have tests written in parallel.
