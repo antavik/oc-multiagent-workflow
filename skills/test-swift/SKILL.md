@@ -1,6 +1,6 @@
 ---
 name: test-swift
-description: "Swift test conventions for the @test and @test-low agents: swift test/xcodebuild commands, allowed test file patterns, Swift Testing vs XCTest, and failure-code mapping. Load when the project has Package.swift or an .xcodeproj."
+description: "Swift test conventions for the @test agent: swift test/xcodebuild commands, allowed test file patterns, Swift Testing vs XCTest, and failure-code mapping. Load when the project has Package.swift or an .xcodeproj."
 ---
 
 # Swift — Test Agent Reference
@@ -14,7 +14,7 @@ description: "Swift test conventions for the @test and @test-low agents: swift t
 | Lint | `swiftlint lint` / `swift format lint` |
 | Xcode projects | `xcodebuild test -scheme <Scheme> -destination '<dest>'` |
 
-Denied: `swift run`, `package`, `sdk`, `repl`, `swift -*`, `swiftc`, `xcrun`; `--disable-sandbox`; `swiftlint --fix` / `autocorrect`; `swift format format`; `xcodebuild` archive/export. Enforced in `test.md` and `test-low.md` frontmatter (keep both in sync).
+Denied: `swift run`, `package`, `sdk`, `repl`, `swift -*`, `swiftc`, `xcrun`; `--disable-sandbox`; `swiftlint --fix` / `autocorrect`; `swift format format`; `xcodebuild` archive/export. Enforced in `test.md` frontmatter.
 
 ## Allowed Files
 

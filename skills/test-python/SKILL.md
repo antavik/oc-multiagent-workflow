@@ -1,6 +1,6 @@
 ---
 name: test-python
-description: "Python test conventions for the @test and @test-low agents: pytest/uv commands, allowed test file patterns, conftest rules, and failure-code mapping. Load when the project has pyproject.toml."
+description: "Python test conventions for the @test agent: pytest/uv commands, allowed test file patterns, conftest rules, and failure-code mapping. Load when the project has pyproject.toml."
 ---
 
 # Python — Test Agent Reference
@@ -12,7 +12,7 @@ description: "Python test conventions for the @test and @test-low agents: pytest
 | Run tests | `uv run pytest path/to/test_file.py -v` |
 | Lint | `uv run ruff check` |
 
-Everything else under `uv run` (shells, `python -c`, `git`, network tools, `rm`/`mv`/`cp`) is denied. `pip`, `uv add`, `uv remove` are denied. Enforced in `test.md` and `test-low.md` frontmatter (keep both in sync).
+Everything else under `uv run` (shells, `python -c`, `git`, network tools, `rm`/`mv`/`cp`) is denied. `pip`, `uv add`, `uv remove` are denied. Enforced in `test.md` frontmatter.
 
 ## Allowed Files
 

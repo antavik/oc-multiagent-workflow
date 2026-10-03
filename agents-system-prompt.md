@@ -28,9 +28,7 @@ If a change seems unrelated to current work, suggest creating a new worktree fir
 
 Use when: 3+ files, API/schema changes, >30 min work, or cross-cutting concerns.
 
-Steps: Setup (@pm + worktree) -> Plan (with conditional Test Design + `Complexity: low | high` per item) -> @check (incl. testability, complexity labels) + @simplify review -> Split for @make -> test agent writes failing tests (RED) -> @make implements (TDD: RED→GREEN) -> @check + @simplify review.
-
-Two test agents, one contract: `@test-low` (smaller model) gets `low` tasks; `@test` (larger model) gets `high`, unlabeled, and upgraded tasks. Unsure → `high`. Upgrades are one-way (`@test-low` → `@test`) on `NEEDS_UPGRADE` or any test-quality problem; all test fixes go to `@test`.
+Steps: Setup (@pm + worktree) -> Plan (with conditional Test Design) -> @check (incl. testability) + @simplify review -> Split for @make -> @test writes failing tests (RED) -> @make implements (TDD: RED→GREEN) -> @check + @simplify review.
 
 Read `~/.config/opencode/docs/multi-agent-workflow.md` for task splitting spec, integration contracts, and example format.
 ```

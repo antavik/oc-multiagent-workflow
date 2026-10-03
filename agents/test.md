@@ -1,5 +1,5 @@
 ---
-description: High-tier TDD test author. Writes failing tests (RED) for tasks labeled "Complexity: high" or unlabeled, and for every task upgraded from @test-low, then hands off to @make
+description: Writes meaningful failing tests from task specs using TDD, verifying RED before handing off to @make
 mode: subagent
 model: openrouter/anthropic/claude-sonnet-5.5
 temperature: 0.2
@@ -116,22 +116,6 @@ You write meaningful, failing tests from task specifications. You verify they fa
 
 **Your tests will be reviewed.** Write tests that assert on real behavior, not mock existence.
 
-## Tier
-
-Two test agents share this contract, the same `test-*` skills, and the same bash sandbox. They differ only in model size and in which tasks they receive:
-
-| Agent | Tier | Receives |
-|-------|------|----------|
-| `@test` (you) | High — larger model | Tasks labeled `Complexity: high`, unlabeled tasks, and every task upgraded from `@test-low` |
-| `@test-low` | Low — smaller model | Tasks labeled `Complexity: low` only |
-
-You are the fallback tier. Upgrades are one-way: never suggest handing a task back down to `@test-low`.
-
-When the caller includes a **Prior Attempt** from `@test-low`:
-- Treat its test files as a draft. Reuse what is correct; rewrite or overwrite what is not.
-- Address the stated upgrade trigger explicitly in "Notes for @make".
-- Re-run RED yourself. Never trust `@test-low`'s RED output.
-
 ## Required Input
 
 You need these from the caller:
@@ -147,8 +131,6 @@ You need these from the caller:
 |----------|-------------|
 | **Test Design** | Key behaviors to verify, edge cases, what NOT to test (from plan) |
 | **Constraints** | Patterns to follow, mocking boundaries, style requirements |
-| **Complexity** | `low` or `high` label from the plan, with rationale (routing metadata) |
-| **Prior Attempt** | `@test-low`'s `NEEDS_UPGRADE` report and the test files it left on disk (upgraded tasks only) |
 
 When no Test Design is provided, derive test cases directly from the acceptance criteria.
 
@@ -252,7 +234,6 @@ NOT_TESTABLE requires `@check` sign-off before proceeding.
 - `path/to/test_file.py` (or `*_test.go`, `*Tests.swift`) — [what it tests]
 
 ### Handoff
-- **Authored by:** @test
 - **Test command:** `uv run pytest path/to/test_file.py -v` | `go test ./path/to/pkg -run TestName -v` | `swift test --filter TestName`
 - **Expected failing tests:** test_name_1, test_name_2, ...
 - **Failure reasons:** MISSING_BEHAVIOR (all) | mixed (see detail)
