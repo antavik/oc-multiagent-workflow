@@ -1,7 +1,7 @@
 ---
 description: Project management agent with Linear MCP for managing issues, projects, cycles, and team workflows
 mode: subagent
-model: openrouter/anthropic/claude-haiku-4.5
+model: openrouter/openai/gpt-5.6-luna
 tools:
   read: true
   glob: true

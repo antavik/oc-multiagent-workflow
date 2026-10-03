@@ -30,6 +30,8 @@ Always use `@pm` to fetch the Linear issue matching `$ARGUMENTS`:
 
 If the issue does not exist or `@pm` fails, stop with error.
 
+Change the issue status to "In Progress".
+
 Derive a branch name: `philip/<issue-id-lowercase>-<slugified-title>` (e.g. `philip/sun-123-add-retry-logic`). Validate: only `[A-Za-z0-9._/-]`, no leading `-`.
 
 Also read project context from memory before proceeding to the next phase (Repo Setup).
@@ -282,6 +284,7 @@ Provide reviewers with:
   - Run timestamp
   - Issue reference and title
   - Branch and PR link
+  - The final version of implementation plan
   - Summary of implementation
   - TDD evidence (RED→GREEN per task, NOT_TESTABLE justifications)
   - Test-agent routing (label, final author, upgrade trigger per task) — use it to tune the rubric
