@@ -1,0 +1,29 @@
+# Claude Code frontmatter overlay for agents/pm.md.
+# OpenCode: Linear MCP disabled globally (`tools: {"linear_*": false}`) and
+# enabled only here; `linear_delete_*` denied; no write/edit/bash.
+# Claude Code: the Linear server is defined INLINE so it connects only for this
+# subagent; tools are exposed as mcp__linear__<tool>.
+# If OAuth for the inline server misbehaves, run once:
+#   claude mcp add --transport http -s user linear https://mcp.linear.app/mcp
+# authenticate via /mcp, and replace the inline entry below with `- linear`.
+# Jira/Confluence: reuses the user-scope `atlassian` server
+# (ghcr.io/sooperset/mcp-atlassian; URLs/tokens stay in ~/.claude.json). Add it with:
+#   claude mcp add -s user atlassian -e JIRA_URL=… -e JIRA_PERSONAL_TOKEN=… \
+#     -e CONFLUENCE_URL=… -e CONFLUENCE_PERSONAL_TOKEN=… -- docker run -i --rm \
+#     -e JIRA_URL -e JIRA_PERSONAL_TOKEN -e CONFLUENCE_URL -e CONFLUENCE_PERSONAL_TOKEN \
+#     ghcr.io/sooperset/mcp-atlassian:latest
+# Delete tools of both servers are denied (OpenCode: `linear_delete_*` denied).
+model: haiku
+tools: Read, Glob, Grep, mcp__linear__*, mcp__atlassian__*
+color: blue
+mcpServers:
+  - linear:
+      type: http
+      url: https://mcp.linear.app/mcp
+  - atlassian
+hooks:
+  PreToolUse:
+    - matcher: "mcp__linear__delete.*|mcp__atlassian__.*_delete_.*"
+      hooks:
+        - type: command
+          command: "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"pm cannot delete Linear/Atlassian objects\"}}'"

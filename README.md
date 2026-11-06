@@ -356,3 +356,7 @@ The workflow is just one way to compose them. The real value is having purpose-b
 | [multi-agent-workflow.md](#file-multi-agent-workflow-md) | Task splitting spec, decision table, and integration contracts |
 | [opencode-config.example.json](#file-opencode-config-example-json) | Sanitized config snippets |
 | [agents-system-prompt.md](#file-agents-system-prompt-md) | Relevant AGENTS.md sections for main agent context |
+
+## Claude Code
+
+The same agents, commands, and skills run in Claude Code. `./install-claude.sh` builds Claude Code versions from the original files plus the overlays in [`claude/`](claude/README.md) (frontmatter, notation translation, CLAUDE.md block, settings example). See [claude/README.md](claude/README.md).

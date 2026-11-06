@@ -1,0 +1,4 @@
+# Claude Code frontmatter overlay for commands/workflow.md.
+# OpenCode `agent: build` == the main Claude Code session (full tool access).
+argument-hint: <ISSUE-ID>
+disable-model-invocation: true
