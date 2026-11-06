@@ -43,11 +43,12 @@ Also read project context from memory before proceeding to the next phase (Repo 
 From the repo root (`~/repos/project-name/`):
 
 1. `git fetch origin`
-2. Compute worktree directory: replace all `/` with `-` in the branch name (e.g. `<username>/sun-123-foo` becomes `<username>-sun-123-foo`)
-3. Check if worktree directory already exists. If yes, enter it and verify `git status --porcelain` is empty. If dirty, stop: "Worktree exists but has uncommitted changes. Clean it up first."
-4. If worktree does not exist: `git worktree add <dir-name> -b <branch-name> master`
-5. Change working directory to the new worktree.
-6. If `codegraph` is installed and the worktree has no `.codegraph/`, run `codegraph init` there. Each worktree needs its own index; never reuse the index of another worktree or the repo root. On failure, continue without CodeGraph and use default tools instead.
+2. Determine default branch: `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name` (referred to below as `<default-branch>`). If that fails, stop: "Could not determine default branch."
+3. Compute worktree directory: replace all `/` with `-` in the branch name (e.g. `jdoe/sun-123-foo` becomes `jdoe-sun-123-foo`)
+4. Check if worktree directory already exists. If yes, enter it and verify `git status --porcelain` is empty. If dirty, stop: "Worktree exists but has uncommitted changes. Clean it up first."
+5. If worktree does not exist: `git worktree add <dir-name> -b <branch-name> <default-branch>`
+6. Change working directory to the new worktree.
+7. If `codegraph` is installed and the worktree has no `.codegraph/`, run `codegraph init` there. Each worktree needs its own index; never reuse the index of another worktree or the repo root. On failure, continue without CodeGraph and use default tools instead.
 
 ---
 
@@ -188,7 +189,7 @@ Dispatch `@check` and `@simplify` in parallel to review the full implementation 
 
 Provide reviewers with:
 - The original plan
-- The full diff (`git diff master...HEAD`)
+- The full diff (`git diff <default-branch>...HEAD`)
 - Any decisions or deviations from the plan
 
 **Review loop (max 3 cycles):**

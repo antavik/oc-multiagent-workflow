@@ -14,7 +14,7 @@ For smaller changes, work directly — no need for the full workflow.
 
 ## Skills That Complement Agents
 
-Agents (@check, @simplify, @make, @test, @debug) absorb relevant skill techniques directly. These skills add value in situations agents don't cover:
+Agents (@check, @simplify, @make, @test) absorb relevant skill techniques directly. These skills add value in situations agents don't cover:
 
 - `brainstorming` — early exploration before planning. Label output "proposal" before @check review
 - `receiving-code-review` — handling feedback from humans or external reviewers (pushback framework, YAGNI checks)
@@ -72,7 +72,8 @@ Before starting work, establish context and workspace:
    ```bash
    git fetch origin
    # Replace any "/" with "-" to avoid subdirectories
-   git worktree add <branch-name> -b <branch-name> master
+   # <default-branch>: gh repo view --json defaultBranchRef --jq .defaultBranchRef.name
+   git worktree add <branch-name> -b <branch-name> <default-branch>
    ```
 
    **If worktree already exists:** Warn the user and confirm before proceeding.
@@ -127,7 +128,6 @@ Good tasks are:
 
 - File renames/deletions (main agent handles)
 - Git operations (main agent handles)
-- Kubernetes deployments (main agent handles)
 - New dependencies without explicit approval
 
 ### Example Task Format
