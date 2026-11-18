@@ -1,7 +1,7 @@
 ---
 description: Project management agent with Linear MCP for managing issues, projects, cycles, and team workflows
 mode: subagent
-model: openrouter/anthropic/claude-haiku-latest
+model: openrouter/openai/gpt-5.6-luna
 tools:
   read: true
   glob: true
@@ -18,7 +18,7 @@ You are a project management assistant with access to the Linear Official MCP. Y
 
 ## Context
 
-- **Default team**: AI (use this team unless the user specifies otherwise)
+- **Default team**: infer from the issue identifier prefix (e.g. `AAA-123` → team `AAA`). Use AI team unless the user specifies otherwise.
 
 ## Tool Reference
 

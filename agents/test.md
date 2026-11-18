@@ -11,6 +11,7 @@ permission:
   skill:
     "*": deny
     "test-*": allow
+    "swift-testing-pro": allow
   bash:
     # Default deny
     "*": deny
@@ -44,8 +45,6 @@ permission:
     "diff *": allow
     # Search
     "rg *": allow
-    # Git inspection only (for file gate self-check)
-    "git diff --name-only*": allow
     # Deny dangerous commands under uv run
     "uv run bash*": deny
     "uv run sh *": deny
@@ -98,6 +97,10 @@ permission:
     "xcrun*": deny
     # Explicit top-level denials
     "git *": deny
+    # Git inspection only (for file gate self-check) — must come after "git *" deny (last match wins)
+    "git diff --name-only*": allow
+    "git status --porcelain*": allow
+    "git diff*--output*": deny
     "pip *": deny
     "uv add*": deny
     "uv remove*": deny
@@ -273,7 +276,7 @@ When verdict is `BLOCKED`:
 ## Scope Constraints
 
 - **No production code edits** — Test files only; caller handles source
-- **No git operations** — Except `git diff --name-only` for self-inspection
+- **No git operations** — Except `git diff --name-only` / `git status --porcelain` for self-inspection
 - **No new dependencies** — Use what's available in the environment
 - **No existing shared test setup modifications** — e.g. Python `conftest.py`; see language reference
 - **Stay in scope** — Write tests for the task spec, nothing more

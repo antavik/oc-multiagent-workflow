@@ -30,7 +30,9 @@ Always use `@pm` to fetch the Linear issue matching `$ARGUMENTS`:
 
 If the issue does not exist or `@pm` fails, stop with error.
 
-Derive a branch name: `philip/<issue-id-lowercase>-<slugified-title>` (e.g. `philip/sun-123-add-retry-logic`). Validate: only `[A-Za-z0-9._/-]`, no leading `-`.
+Change the issue status to "In Progress".
+
+Derive a branch name: `<username>/<issue-id-lowercase>-<slugified-title>` (e.g. `john/sun-123-add-retry-logic`). Validate: only `[A-Za-z0-9._/-]`, no leading `-`.
 
 Also read project context from memory before proceeding to the next phase (Repo Setup).
 
@@ -41,11 +43,12 @@ Also read project context from memory before proceeding to the next phase (Repo 
 From the repo root (`~/repos/project-name/`):
 
 1. `git fetch origin`
-2. Compute worktree directory: replace all `/` with `-` in the branch name (e.g. `philip/sun-123-foo` becomes `philip-sun-123-foo`)
-3. Check if worktree directory already exists. If yes, enter it and verify `git status --porcelain` is empty. If dirty, stop: "Worktree exists but has uncommitted changes. Clean it up first."
-4. If worktree does not exist: `git worktree add <dir-name> -b <branch-name> master`
-5. Change working directory to the new worktree.
-6. If `codegraph` is installed and the worktree has no `.codegraph/`, run `codegraph init` there. Each worktree needs its own index; never reuse the index of another worktree or the repo root. On failure, continue without CodeGraph and use default tools instead.
+2. Determine default branch: `gh repo view --json defaultBranchRef --jq .defaultBranchRef.name` (referred to below as `<default-branch>`). If that fails, stop: "Could not determine default branch."
+3. Compute worktree directory: replace all `/` with `-` in the branch name (e.g. `jdoe/sun-123-foo` becomes `jdoe-sun-123-foo`)
+4. Check if worktree directory already exists. If yes, enter it and verify `git status --porcelain` is empty. If dirty, stop: "Worktree exists but has uncommitted changes. Clean it up first."
+5. If worktree does not exist: `git worktree add <dir-name> -b <branch-name> <default-branch>`
+6. Change working directory to the new worktree.
+7. If `codegraph` is installed and the worktree has no `.codegraph/`, run `codegraph init` there. Each worktree needs its own index; never reuse the index of another worktree or the repo root. On failure, continue without CodeGraph and use default tools instead.
 
 ---
 
@@ -119,21 +122,21 @@ Include **Test Design** from Phase 4 when available, attached to the relevant ta
 For each task from Phase 6, dispatch `@test` with:
 - The task spec (acceptance criteria, code context, files to modify)
 - The Test Design section from the plan (if provided)
-- The test file path to create (following colocated pattern)
+- The test file path to create (following project test conventions)
 
 `@test` writes failing tests and verifies RED with structured failure codes.
 
 **Post-step file gate (MANDATORY):**
-Before dispatching `@test`, snapshot the current changed files:
+Before dispatching `@test` for a task, snapshot changed and untracked files:
 ```bash
-git diff --name-only > /tmp/pre_test_baseline.txt
+{ git diff --name-only; git ls-files --others --exclude-standard; } | sort -u > /tmp/pre_test_baseline_<task-n>.txt
 ```
-After `@test` completes, validate only NEW changes:
+After `@test` completes, list only NEW changes:
 ```bash
-git diff --name-only | comm -23 - /tmp/pre_test_baseline.txt > /tmp/test_new_files.txt
+{ git diff --name-only; git ls-files --others --exclude-standard; } | sort -u | comm -23 - /tmp/pre_test_baseline_<task-n>.txt > /tmp/test_new_files_<task-n>.txt
 ```
-All new files must match: `**/test_*.py`, `**/*_test.py`, `**/conftest.py` (new only), `**/test_data/**`, `**/test_fixtures/**`.
-If any non-matching file appears: discard `@test` output, report violation.
+All new files must match the **Allowed Files** patterns of the loaded `test-*` skill (e.g. Python: `**/test_*.py`, `**/*_test.py`, `**/conftest.py` (new only), `**/test_data/**`, `**/test_fixtures/**`).
+If any non-matching file appears: discard `@test` output, report the violation, and treat the task as `BLOCKED`.
 
 **Decision table — handling `@test` results:**
 
@@ -141,8 +144,8 @@ If any non-matching file appears: discard `@test` output, report violation.
 |-----------|--------|
 | `TESTS_READY` + `escalate_to_check: false` | Proceed to Phase 8 |
 | `TESTS_READY` + `escalate_to_check: true` | Route tests to `@check` for light review. `@check` diagnoses, caller routes fixes to `@test`. Then proceed. |
-| `NOT_TESTABLE` | Route to `@check` for sign-off on justification. If approved, task goes to `@make` without tests. |
-| `BLOCKED` | Investigate. May need to revise task spec or plan. |
+| `NOT_TESTABLE` | Route to `@check` for sign-off on justification. If approved, task goes to `@make` without tests. If rejected, re-dispatch `@test` with `@check` findings. |
+| `BLOCKED` | Investigate. May need to revise task spec, plan, or environment. |
 | Test passes immediately | Investigate — behavior may already exist. Task spec may be wrong. |
 
 **Parallelism:** Independent tasks can have tests written in parallel.
@@ -186,7 +189,7 @@ Dispatch `@check` and `@simplify` in parallel to review the full implementation 
 
 Provide reviewers with:
 - The original plan
-- The full diff (`git diff master...HEAD`)
+- The full diff (`git diff <default-branch>...HEAD`)
 - Any decisions or deviations from the plan
 
 **Review loop (max 3 cycles):**
@@ -221,12 +224,14 @@ Provide reviewers with:
 ### Linear Update
 - Use `@pm` to post a comment on the Linear issue with a link to the draft PR
 - If the issue description has checkboxes that were addressed, update them
+- Change the status of the Linear issue to "In Review"
 
 ### Local Summary
 - Write `.opencode/workflow-summary.md` in the worktree with:
   - Run timestamp
   - Issue reference and title
   - Branch and PR link
+  - The final version of implementation plan
   - Summary of implementation
   - TDD evidence (RED→GREEN per task, NOT_TESTABLE justifications)
   - Review outcomes (plan review + final review verdicts)

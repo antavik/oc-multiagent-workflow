@@ -1,0 +1,4 @@
+# Claude Code frontmatter overlay for agents/simplify.md (see check.yaml).
+model: opus
+tools: Read, Grep, Glob, WebFetch, WebSearch
+color: yellow

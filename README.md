@@ -36,7 +36,7 @@ sequenceDiagram
     Main->>Main: 1. Verify repo setup (bare clone, gh auth)
     Main->>PM: 2. Fetch issue context
     PM-->>Main: Title, description, acceptance criteria
-    Main->>Main: 3. Create git worktree from master
+    Main->>Main: 3. Create git worktree from default branch
 
     Main->>Main: 4. Create implementation plan (with Test Design)
     par 5. Review plan
@@ -110,7 +110,8 @@ Writes meaningful failing tests from task specs, verifies they fail for the righ
 
 **Key design choices:**
 - Writes test files only — **cannot modify production code under any circumstances**. This is enforced by file pattern matching and a post-step file gate in the orchestrator.
-- Uses `claude-sonnet-4-6-1m` (1M context) — same model as `@make`, needs to understand the codebase deeply to write meaningful tests.
+- Uses `claude-sonnet-5.5` — same model as `@make`, needs to understand the codebase deeply to write meaningful tests.
+- Loads a language skill (`test-python`, `test-go`, `test-swift`) for commands, allowed test file patterns, and failure-code mapping.
 - Has bash access but sandboxed to test runners and read-only commands. Same deny list as `@make`.
 - Classifies every failure with structured codes: `MISSING_BEHAVIOR`, `ASSERTION_MISMATCH`, `TEST_BROKEN`, `ENV_BROKEN`. Only the first two qualify as valid RED.
 - Reports an escalation flag when tests need `@check` review (mixed failure codes, nondeterministic behavior, >2 mocks).
@@ -130,10 +131,11 @@ This classification prevents false RED — a test that fails because of a typo i
 Receives a task spec with acceptance criteria and implements it. Each invocation gets fresh context — only the task spec and relevant code snippets.
 
 **Key design choices:**
-- Uses `claude-sonnet-4-6-1m` (1M context) — fast and cheap enough to run per-task, capable enough to implement well-scoped changes. The large context window accommodates full code context.
+- Uses `claude-sonnet-5.5` — fast and cheap enough to run per-task, capable enough to implement well-scoped changes.
+- Loads a language skill (`make-python`, `make-go`, `make-swift`) for build/test/lint commands, dependency files, and baseline verification.
 - Has write/edit/bash, but bash is heavily sandboxed:
-  - Can run: `uv run pytest`, `uv run ruff`, `ls`, `rg`, `diff`
-  - Cannot run: `git`, `pip`, `curl`, `wget`, `ssh`, `rm`, `mv`, `cp`
+  - Can run: language toolchains (`uv run pytest`/`ruff`, `go build`/`test`/`vet`, `swift build`/`test`, `xcodebuild build`/`test`), `ls`, `rg`, `diff`
+  - Cannot run: `git`, `pip`, `uv add`, `go get`/`mod`/`run`, `swift run`/`package`, `docker`, `curl`, `wget`, `ssh`, `rm`, `mv`, `cp`
 - Strict file constraint: can only touch files explicitly listed in the task spec.
 - No new dependencies without explicit approval.
 - Max 2-3 fix attempts before stopping — prevents infinite loops.
@@ -158,7 +160,7 @@ permission:
 Fetches and updates Linear issues via the [official Linear MCP](https://linear.app/docs/mcp). That's it.
 
 **Key design choices:**
-- Uses the cheapest model (`claude-haiku-4.5`) — it's just fetching/posting structured data. MCP tools return structured data.
+- Uses the cheapest model (`claude-haiku-latest`) — it's just fetching/posting structured data. MCP tools return structured data.
 - No bash access. Only `linear_*` MCP tools are enabled; `linear_delete_*` is denied.
 - `linear_*` is globally disabled in `tools` so only `@pm` can use it (the agent overrides with `"linear_*": true`).
 - Setup: add the `linear` MCP server (see `opencode-config.example.json`), then run `opencode mcp auth linear`.
@@ -253,58 +255,57 @@ This keeps each agent in its lane: `@make` never edits test files, `@test` never
 
 ### File Gate Enforcement
 
-The orchestrator enforces a post-step file gate after `@test` runs. It snapshots changed files before and after, and validates that `@test` only created files matching test patterns (`**/test_*.py`, `**/*_test.py`, `**/conftest.py`). Any violation causes `@test`'s output to be discarded. This is defense-in-depth on top of the agent's own file constraint.
+The orchestrator enforces a post-step file gate after `@test` runs. It snapshots changed files before and after, and validates that `@test` only created or changed files matching the language's test patterns (e.g. `**/test_*.py`, `**/*_test.go`, `Tests/**/*.swift`). The snapshot includes untracked files and content hashes, so new files and edits to already-dirty files are both caught. Any violation causes `@test`'s output to be discarded. This is defense-in-depth on top of the agent's own file constraint.
 
 ## Configuration
 
 See [opencode-config.example.json](#file-opencode-config-example-json) for the relevant config. Key pieces:
 
-**CLI access gating** — deny the `linear` CLI globally, allow it only in `@pm`'s agent sandbox:
+**MCP access gating** — register the Linear MCP, disable its tools globally, enable them only in `@pm`:
 ```json
-// Global config: deny linear CLI for main agent
-"permission": {
-  "bash": {
-    "linear *": "deny"
-  }
+// Global config: Linear MCP tools off for every agent by default
+"mcp": {
+  "linear": { "type": "remote", "url": "https://mcp.linear.app/mcp", "enabled": true }
+},
+"tools": {
+  "linear_*": false
 }
 ```
 ```yaml
-# pm.md frontmatter: allow linear CLI for @pm only
-permission:
-  bash:
-    "*": deny
-    "linear *": allow
-    "linear issue delete*": deny
+# pm.md frontmatter: enable Linear tools for @pm only, never delete
+tools:
+  "linear_*": true
+  "linear_delete_*": false
 ```
 
-**Bash permissions** — global safety rails plus per-agent sandboxes. See the config example for the full setup.
+**Bash permissions** — global safety rails plus per-agent sandboxes. See the config example for the full setup. In per-agent rules the last matching pattern wins, so put narrow allows/denies *after* the broad rule they override (e.g. `"git diff --name-only*": allow` after `"git *": deny`).
 
 ## How to Adopt
 
 1. **Install [OpenCode](https://opencode.ai)** if you haven't
 2. **Copy agent files** to `~/.config/opencode/agents/`:
    - `check.md`, `simplify.md`, `test.md`, `make.md`, `pm.md`
-3. **Copy skills** (language references used by `@test`) to `~/.config/opencode/skills/`: `test-python/`, `test-go/`, `test-swift/` (each a folder with `SKILL.md`)
+3. **Copy skills** (language references used by `@test` and `@make`) to `~/.config/opencode/skills/`: `test-python/`, `test-go/`, `test-swift/`, `make-python/`, `make-go/`, `make-swift/` (each a folder with `SKILL.md`)
 4. **Copy commands:**
    - `/workflow` → your project's `.opencode/commands/workflow.md`
    - `/review` → `~/.config/opencode/commands/review.md` (global, works across projects)
-5. **Install the Linear CLI** — `brew install schpet/tap/linear` and run `linear auth` ([github.com/schpet/linear-cli](https://github.com/schpet/linear-cli))
-6. **Set up permissions** — copy the `permission` section from the config example (globally denies `linear *` so only `@pm` can use it)
+5. **Set up the Linear MCP** — copy the `mcp` and `tools` sections from the config example, then run `opencode mcp auth linear`
+6. **Set up permissions** — copy the `permission` section from the config example (global bash/read/edit safety rails)
 7. **Add the system prompt sections** — see [agents-system-prompt.md](#file-agents-system-prompt-md) for the relevant `AGENTS.md` sections that give the main agent context about the workflow
-8. **Customize paths** — update repo root, branch naming, and team references in `workflow.md`
+8. **Customize paths** — update repo root and branch naming in `workflow.md` if your layout differs (branch prefix comes from `gh api user`, base branch from the repo's default branch)
 
 ## Customization Points
 
 | What | Where | Notes |
 |------|-------|-------|
-| PM tool | `pm.md` + bash permissions | Swap Linear CLI for another CLI (e.g., `gh` for GitHub Issues, `jira-cli`) |
+| PM tool | `pm.md` + `mcp`/`tools` config | Swap the Linear MCP for another tracker MCP (e.g., GitHub, Jira) and update the tool names in `pm.md` |
 | Models | Agent frontmatter (`model:`) | Change per-agent models to what you have access to |
 | Review cycles | `workflow.md` phases 5 & 9 | Default is max 3; reduce for speed, increase for rigor |
-| Branch naming | `workflow.md` phase 2 | Currently `<user>/<issue-id>-<slug>` |
+| Branch naming | `workflow.md` phase 2 | Currently `<gh-login>/<issue-id>-<slug>` |
 | Git strategy | `workflow.md` phase 3 | Uses bare clone + worktrees; adapt to your git workflow |
-| Bash sandbox | `make.md` / `test.md` frontmatter | Adjust allowed commands for your toolchain (npm, cargo, etc.) |
-| Test runner | `make.md` verification tiers, `test.md` | Currently `uv run pytest`; change to your test command |
-| Test file patterns | `test.md` file constraint, `workflow.md` file gate | Currently `**/test_*.py`; adjust for your naming convention |
+| Bash sandbox | `make.md` / `test.md` frontmatter | Adjust allowed commands for your toolchain (npm, cargo, docker, etc.) |
+| Test runner | `make-*` / `test-*` skills | Python, Go, Swift included; add a skill pair for other languages |
+| Test file patterns | `test-*` skill "Allowed Files", `workflow.md` file gate table | Keep both in sync when adding a language |
 | Review scope | `review.md` step 2 | Add project-specific convention files to check |
 
 ## Lessons Learned
@@ -355,3 +356,7 @@ The workflow is just one way to compose them. The real value is having purpose-b
 | [multi-agent-workflow.md](#file-multi-agent-workflow-md) | Task splitting spec, decision table, and integration contracts |
 | [opencode-config.example.json](#file-opencode-config-example-json) | Sanitized config snippets |
 | [agents-system-prompt.md](#file-agents-system-prompt-md) | Relevant AGENTS.md sections for main agent context |
+
+## Claude Code
+
+The same agents, commands, and skills run in Claude Code. `./install-claude.sh` builds Claude Code versions from the original files plus the overlays in [`claude/`](claude/README.md) (frontmatter, notation translation, CLAUDE.md block, settings example). See [claude/README.md](claude/README.md).

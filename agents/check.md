@@ -31,7 +31,7 @@ You review:
 **Light review only** (obvious issues, skip deep analysis):
 - Test-only changes (focus: does it test what it claims?)
 - Test code from `@test` agent (focus: does it test what it claims? real behavior, not mocks?)
-- NOT_TESTABLE verdicts from `@test` (focus: allowed reason? evidence of attempt?)
+- NOT_TESTABLE verdicts from @test (focus: allowed reason? evidence of attempt?)
 - Documentation updates (focus: is it accurate?)
 - Dependency version bumps (focus: breaking changes, CVEs)
 - Pure refactors (focus: is behavior actually unchanged?)

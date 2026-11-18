@@ -1,0 +1,8 @@
+# Claude Code frontmatter overlay for agents/check.md.
+# install-claude.sh adds `name` (file name) and `description` (from the
+# original file) and appends the original body (translated by translate.sed).
+# OpenCode: read-only (write/edit/bash false), gpt-5.3-codex, temperature 0.4.
+# Claude Code has no temperature; model diversity -> opus vs. sonnet makers.
+model: opus
+tools: Read, Grep, Glob, WebFetch, WebSearch
+color: red

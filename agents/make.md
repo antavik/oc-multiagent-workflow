@@ -10,7 +10,13 @@ tools:
 permission:
   skill:
     "*": deny
+    "swift-testing-pro": deny
     "make-*": allow
+    "swift-architecture-skill": allow
+    "swift-api-design-guidelines-skill": allow
+    "swift-concurrency-pro": allow
+    "swiftui-pro": allow
+    "swiftdata-pro": allow
   bash:
     # Default deny
     "*": deny
@@ -355,7 +361,7 @@ $ [lint/build command from language reference]
 When the caller provides pre-written failing tests from `@test`:
 
 ### Entry Validation
-1. Run the provided tests using the exact command from the handoff. If the handoff has no command, build one from the language reference's run-tests command and the provided test file/names.
+1. Run the provided tests using the exact command from the handoff.
 2. Confirm they fail (RED). Compare against the expected failing tests and failure codes from the handoff.
 3. If tests PASS before implementation: STOP. Report anomaly to caller — behavior already exists, task spec may be wrong.
 4. If tests fail for wrong reason (TEST_BROKEN): STOP. Report to caller for test fixes.

@@ -14,7 +14,7 @@ For smaller changes, work directly — no need for the full workflow.
 
 ## Skills That Complement Agents
 
-Agents (@check, @simplify, @make, @test, @debug) absorb relevant skill techniques directly. These skills add value in situations agents don't cover:
+Agents (@check, @simplify, @make, @test) absorb relevant skill techniques directly. These skills add value in situations agents don't cover:
 
 - `brainstorming` — early exploration before planning. Label output "proposal" before @check review
 - `receiving-code-review` — handling feedback from humans or external reviewers (pushback framework, YAGNI checks)
@@ -38,14 +38,18 @@ Skills with no agent overlap (always use directly):
 
 ## Decision Table
 
+Single source of truth for routing test and implementation results. `/workflow` and agent prompts link here instead of copying it — edit only this table.
+
 | Condition | Action |
 |-----------|--------|
 | Task changes public API, fixes bug, adds business logic | Include Test Design in plan. `@test` writes tests. |
 | Task is config-only, decorator swap, import reorg, or docs | Skip Test Design in plan. `@test` may return NOT_TESTABLE. |
-| `@test` returns TESTS_READY + `escalate_to_check: false` | Proceed directly to `@make`. |
-| `@test` returns TESTS_READY + `escalate_to_check: true` | Route tests to `@check` for light review before `@make`. |
-| `@test` returns NOT_TESTABLE | Route to `@check` for sign-off, then `@make` in standard mode. |
-| `@test` returns BLOCKED | Investigate. Revise task spec or fix environment. |
+| `@test` returns TESTS_READY + `escalate_to_check: false` | Proceed directly to `@make` (TDD mode). |
+| `@test` returns TESTS_READY + `escalate_to_check: true` | Route tests to `@check` for light review. `@check` diagnoses, caller routes fixes to `@test`. Then `@make`. |
+| `@test` returns NOT_TESTABLE | Route to `@check` for sign-off. Approved → `@make` in standard mode. Rejected → re-dispatch `@test` with `@check` findings. |
+| `@test` returns BLOCKED | Investigate. Revise task spec, plan, or environment. |
+| `@test` output fails the file gate | Discard `@test` output, report the violation, treat as BLOCKED. |
+| Tests pass before implementation | Investigate — behavior may already exist; task spec may be wrong. |
 | `@make` flags test quality concern | Caller → `@check` (diagnose) → `@test` (fix) → `@make`. |
 
 ### Merging check + simplify
@@ -68,7 +72,8 @@ Before starting work, establish context and workspace:
    ```bash
    git fetch origin
    # Replace any "/" with "-" to avoid subdirectories
-   git worktree add <branch-name> -b <branch-name> master
+   # <default-branch>: gh repo view --json defaultBranchRef --jq .defaultBranchRef.name
+   git worktree add <branch-name> -b <branch-name> <default-branch>
    ```
 
    **If worktree already exists:** Warn the user and confirm before proceeding.
@@ -123,7 +128,6 @@ Good tasks are:
 
 - File renames/deletions (main agent handles)
 - Git operations (main agent handles)
-- Kubernetes deployments (main agent handles)
 - New dependencies without explicit approval
 
 ### Example Task Format

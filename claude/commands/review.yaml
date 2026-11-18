@@ -1,0 +1,4 @@
+# Claude Code frontmatter overlay for commands/review.md.
+# OpenCode `subtask: true` is dropped: /review must stay in the main session
+# so it can dispatch @check and @simplify in parallel via the Agent tool.
+argument-hint: "[commit|branch|pr|@plan]"

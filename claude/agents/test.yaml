@@ -1,0 +1,4 @@
+# Claude Code frontmatter overlay for agents/test.md (see make.yaml).
+model: sonnet
+tools: Read, Write, Edit, Grep, Glob, Bash, Skill
+color: cyan

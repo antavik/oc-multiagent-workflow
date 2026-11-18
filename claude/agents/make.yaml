@@ -1,0 +1,6 @@
+# Claude Code frontmatter overlay for agents/make.md.
+# The OpenCode `permission.bash` / `permission.skill` rules are NOT enforced in
+# Claude Code: global settings.json permissions apply instead.
+model: sonnet
+tools: Read, Write, Edit, Grep, Glob, Bash, Skill
+color: green
