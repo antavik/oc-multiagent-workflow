@@ -11,19 +11,24 @@
 #   fenced ```markdown blocks from agents-system-prompt.md and
 #   claude/CLAUDE-system-prompt.md (append if markers absent).
 # Only files shipped by this repo are touched; other agents/skills stay as is.
+# Model choices survive reinstalls: `model:` and `effort:` already present in an
+# installed agent/command file are kept and override the overlay's values. The
+# overlay only seeds them on first install, or always with --reset-models.
 #
-# Usage: ./install-claude.sh [-n|--dry-run] [-d|--dest DIR]
+# Usage: ./install-claude.sh [-n|--dry-run] [-d|--dest DIR] [--reset-models]
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST="${HOME}/.claude"
 DRY=0
+RESET_MODELS=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -n|--dry-run) DRY=1 ;;
     -d|--dest) DEST="${2:?--dest needs a directory}"; shift ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    --reset-models) RESET_MODELS=1 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "unknown arg: $1" >&2; exit 1 ;;
   esac
   shift
@@ -55,13 +60,31 @@ fm_body() { awk 'c>=2{print; next} /^---[[:space:]]*$/{c++}' "$1"; }
 # Overlay without comment lines.
 overlay() { grep -v '^[[:space:]]*#' "$1"; }
 
-# Build a Claude Code file: frontmatter (name? + description + overlay) + original body.
+# Top-level `model:` / `effort:` lines of an already-installed file (user's choices
+# to keep). Empty when the file is new or --reset-models is given.
+installed_choices() {
+  if ((RESET_MODELS)) || [[ ! -f "$1" ]]; then return 0; fi
+  awk '/^---[[:space:]]*$/{c++; if (c==2) exit; next} c==1 && /^(model|effort):/' "$1"
+}
+
+# Build a Claude Code file: frontmatter (name? + description + kept choices +
+# overlay minus the keys kept) + original body.
 build() { # $1=original $2=overlay $3=output $4=with_name(1|0)
+  local kept keys=''
+  kept="$(installed_choices "$3")"
+  if [[ -n "$kept" ]]; then
+    keys="$(cut -d: -f1 <<<"$kept" | paste -sd'|' -)"
+    echo "keep $(basename "$3"): $(paste -sd' ' - <<<"$kept")"
+  fi
   {
     echo '---'
     if ((${4})); then echo "name: $(basename "$1" .md)"; fi
     fm_description "$1" | translate
-    if [[ -f "$2" ]]; then overlay "$2" || true; fi
+    if [[ -n "$kept" ]]; then echo "$kept"; fi
+    if [[ -f "$2" ]]; then
+      if [[ -n "$keys" ]]; then overlay "$2" | grep -vE "^(${keys})[[:space:]]*:" || true
+      else overlay "$2" || true; fi
+    fi
     echo '---'
     fm_body "$1" | translate
   } | write "$3"

@@ -49,6 +49,8 @@ New OpenCode-only wording in an original → add a rule to `translate.sed`. Chec
 | `/review` `subtask: true` | dropped — it must stay in the main session to dispatch both reviewers in parallel |
 | Global `permission` in `opencode.json` | `settings.example.json` (merge into `~/.claude/settings.json` by hand) |
 
+**Model and effort survive reinstalls.** If an installed agent or command already has `model:` or `effort:` in its frontmatter (set by hand or via `/agents`), the installer keeps it and drops the overlay's value for that key; it prints `keep <file>: …` for each. The overlay values apply only on first install, or to all files with `./install-claude.sh --reset-models`. To make a choice the repo default, put it in `claude/agents/<name>.yaml`.
+
 Model diversity for reviewers is weaker than in OpenCode (all Anthropic models). Point `check`/`simplify` `model:` at another provider only if you run Claude Code through a gateway that offers one.
 
 ## Setup
