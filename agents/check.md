@@ -1,7 +1,7 @@
 ---
 description: Design reviewer that systematically identifies risks, gaps, and flaws in plans, architectures, and PRs
 mode: subagent
-model: openrouter/openai/gpt-5.3-codex
+model: openrouter/anthropic/claude-sonnet-5.5
 temperature: 0.4
 tools:
   # Read-only: no write/edit/shell
@@ -152,6 +152,13 @@ High-level:
 - Was a test approach genuinely attempted?
 - If further work is expected in the area, is a future seam identified?
 
+### 9. Commit Breakdown (conditional — check when the plan has a Commit Plan or the PR has multiple commits)
+- Is the work split into incremental commits stacked on each other, each a reviewable increment?
+- Does each commit leave the tree green (code and its tests together)?
+- Too big: unrelated concerns mixed, or a diff too large to review in one sitting? Recommend where to split.
+- Too small: commits that cannot be reviewed on their own (helper with no caller, tests split from code)? Recommend what to merge.
+- Severity: MEDIUM at most — commit shape affects reviewability, not runtime.
+
 ## Prioritization
 
 | Review Type | Prioritize | Can Skip |
@@ -162,7 +169,7 @@ High-level:
 | **Config change** | Failure Modes, Security, Assumptions | Scale |
 | **API contract** | Edge Cases, API Friction, Security, Compatibility | Ops |
 | **Migration** | Compatibility, Failure Modes, Rollback | Scale (unless big backfill) |
-| **Plan (with tests)** | Assumptions, Testability, Failure Modes | Scale, Ops |
+| **Plan (with tests)** | Assumptions, Testability, Failure Modes, Commit Breakdown | Scale, Ops |
 
 **Always in-scope for config:** timeouts, retries, rate limits, resource limits, auth toggles, feature flags.
 

@@ -1,7 +1,7 @@
 ---
 description: Spots overengineering and unnecessary complexity. Proposes concrete simplifications.
 mode: subagent
-model: openrouter/openai/gpt-5.3-codex
+model: openrouter/anthropic/claude-sonnet-5.5
 temperature: 0.4
 tools:
   # Read-only: no write/edit/shell

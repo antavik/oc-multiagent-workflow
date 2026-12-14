@@ -207,7 +207,7 @@ Provide reviewers with:
 ### Commit
 - Stage all changes
 - Write a conventional commit message summarizing the implementation
-- If changes are large/varied, use multiple atomic commits (one per logical unit)
+- Break work down into incremental commits on top of each other. We don't want anything too small, but we don't want one mega commit either. We want to prioritize each commit shipping incremental work that is reviewable
 
 ### Draft PR
 - `gh pr create --draft --title "<conventional title>" --body "<execution report>"`
@@ -215,6 +215,7 @@ Provide reviewers with:
   - Summary of what was implemented
   - Link to Linear issue
   - Acceptance criteria checklist (from issue)
+  - Commit stack with one line per commit (suggest reviewing commit by commit)
   - Files changed with brief descriptions
   - TDD summary: X tasks with tests (RED→GREEN), Y tasks NOT_TESTABLE with justifications
   - Any test quality escalations and their resolution

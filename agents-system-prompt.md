@@ -17,6 +17,7 @@ If a change seems unrelated to current work, suggest creating a new worktree fir
 - **Layout:** Bare clone + worktrees. Run worktree commands from repo root (where `.bare/` lives), not inside a worktree.
 - **Worktree dirs:** Always replace `/` with `-` in worktree directory names (branch `user/foo` → dir `user-foo`). The git branch name keeps its slashes.
 - **Commits:** Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
+- **Commit breakdown:** Break work into incremental commits stacked on top of each other. Not too small, not one mega commit: each commit ships a reviewable increment of working code (tree stays green, tests with the code they cover). Prioritize reviewability.
 ```
 
 ## Multi-Agent Workflow

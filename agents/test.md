@@ -1,7 +1,7 @@
 ---
 description: Writes meaningful failing tests from task specs using TDD, verifying RED before handing off to @make
 mode: subagent
-model: openrouter/anthropic/claude-sonnet-5.5
+model: openrouter/thinkingmachines/inkling-2-small
 temperature: 0.2
 tools:
   write: true
